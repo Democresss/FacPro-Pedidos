@@ -42,6 +42,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -78,6 +79,7 @@ public class MainActivity extends Activity {
     /** Sin internet se usa la última versión guardada de la pantalla (y la página trabaja con lo del teléfono). */
     private boolean usandoGuardado = false;
     private LinearLayout barraInferior;
+    private ProgressBar barraCarga;
     private TextView tabMonitor;
     private TextView tabMovil;
     private TextView tabPedidos;
@@ -87,12 +89,18 @@ public class MainActivity extends Activity {
         super.onCreate(estado);
         LinearLayout contenedor = new LinearLayout(this);
         contenedor.setOrientation(LinearLayout.VERTICAL);
-        contenedor.setBackgroundColor(Color.parseColor("#0F172A"));
+        contenedor.setBackgroundColor(Color.parseColor("#F8FAFC"));
 
         FrameLayout raiz = new FrameLayout(this);
-        raiz.setBackgroundColor(Color.parseColor("#0F172A"));
+        raiz.setBackgroundColor(Color.parseColor("#F8FAFC"));
         web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#F8FAFC"));
         raiz.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        barraCarga = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        barraCarga.setMax(100);
+        barraCarga.setVisibility(View.GONE);
+        int alturaBarra = (int) (3 * getResources().getDisplayMetrics().density);
+        raiz.addView(barraCarga, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, alturaBarra, Gravity.TOP));
         sinConexion = crearSinConexion();
         sinConexion.setVisibility(View.GONE);
         raiz.addView(sinConexion, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -209,7 +217,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
-        s.setGeolocationEnabled(false);
+        s.setGeolocationEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
@@ -336,8 +344,22 @@ public class MainActivity extends Activity {
 
     private class Cromo extends WebChromeClient {
         @Override
+        public void onProgressChanged(WebView view, int newProgress) {
+            if (barraCarga == null) return;
+            runOnUiThread(() -> {
+                if (newProgress >= 100) {
+                    barraCarga.setVisibility(View.GONE);
+                } else {
+                    if (barraCarga.getVisibility() != View.VISIBLE) barraCarga.setVisibility(View.VISIBLE);
+                    barraCarga.setProgress(newProgress);
+                }
+            });
+        }
+
+        @Override
         public void onGeolocationPermissionsShowPrompt(String origen, GeolocationPermissions.Callback cb) {
-            cb.invoke(origen, false, false);          // Pedidos no usa la ubicación
+            boolean permitido = origen != null && esNuestro(Uri.parse(origen));
+            cb.invoke(origen, permitido, false);
         }
 
         @Override
